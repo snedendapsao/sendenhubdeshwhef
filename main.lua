@@ -172,6 +172,53 @@ local function track(startInput, onMove, onEnd)
 	end)
 end
 
+-- Vẽ tia sét vector jag() sắc nét rẽ nhánh toàn màn hình
+local function setSeg(f, a, b, w)
+	local d = b - a
+	f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+	f.Size = UDim2.fromOffset(d.Magnitude + 1, w)
+	f.Rotation = math.deg(math.atan2(d.Y, d.X))
+end
+local function seg(parent, a, b, w, col, tr, z)
+	local f = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = col, BackgroundTransparency = tr,
+		BorderSizePixel = 0, Active = false, ZIndex = z or 1,
+	}, parent)
+	setSeg(f, a, b, w)
+	return f
+end
+local function jag(a, b, r, n)
+	local p = { a, b }
+	for _ = 1, n do
+		local m = { p[1] }
+		for i = 2, #p do
+			local u1, v1 = p[i - 1], p[i]
+			local d = v1 - u1
+			if d.Magnitude > 22 then
+				local kk, f = (math.random() * 2 - 1) * r, 0.3 + 0.4 * math.random()
+				m[#m + 1] = Vector2.new(u1.X + d.X * f - d.Y * kk, u1.Y + d.Y * f + d.X * kk)
+			end
+			m[#m + 1] = v1
+		end
+		p = m
+	end
+	return p
+end
+local function drawBolt(parent, pts, width, depth, targetPos)
+	for i = 1, #pts - 1 do
+		seg(parent, pts[i], pts[i + 1], width * 3.0, RED, 0.72, 10)
+		seg(parent, pts[i], pts[i + 1], width, WHITE, 0, 11)
+	end
+	if depth > 0 then
+		for _ = 1, depth * 2 do
+			local from = pts[math.random(math.max(1, math.floor(#pts * 0.1)), math.max(2, math.floor(#pts * 0.85)))]
+			local ang = math.atan2(targetPos.Y - from.Y, targetPos.X - from.X) + (math.random() < 0.5 and -1 or 1) * rnd(0.35, 1.05)
+			local len = rnd(90, 220 + depth * 70)
+			drawBolt(parent, jag(from, from + Vector2.new(math.cos(ang), math.sin(ang)) * len, 0.28, 3), math.max(1.4, width * 0.42), depth - 1, targetPos)
+		end
+	end
+end
+
 -- =========================================================
 -- 3. SCREENGUI, BLUR & KHUNG CHÍNH COCKPIT
 -- =========================================================
@@ -778,59 +825,58 @@ local function runIntro()
 	local blk = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BorderSizePixel = 0, Visible = false, ZIndex = 2, Active = false }, L)
 	local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Visible = false, ZIndex = 12, Active = false }, L)
 
-	-- Cột Sét Đánh Thẳng Đứng từ đỉnh màn hình xuống tâm xe (spark_06 = tia sét dọc!)
+	-- Cột Sét Đánh Xuyên Suốt Toàn Màn Hình (Full Height -40 -> V0.Y + 40) + Nhánh Vector jag()
+	local boltLayer = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10, Active = false }, L)
 	local boltCore = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -20), Size = UDim2.fromOffset(220, Y0 + 40),
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -40), Size = UDim2.fromOffset(220, V0.Y + 80),
 		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = WHITE, ImageTransparency = 1,
 		ScaleType = Enum.ScaleType.Stretch, ZIndex = 11,
 	}, L)
 	local boltAura = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -20), Size = UDim2.fromOffset(360, Y0 + 40),
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -40), Size = UDim2.fromOffset(420, V0.Y + 80),
 		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED, ImageTransparency = 1,
 		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
 	}, L)
-	-- Điểm chạm nổ sét (star_08 + spark_07 ngang ở tâm xe)
-	local strikeImpact = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(260, 260),
-		BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 11,
+	local boltSide1 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0 - fw * 0.28, -40), Size = UDim2.fromOffset(140, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED_HOT, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
 	}, L)
-	local strikeArcL = new("ImageLabel", {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromOffset(X0 + 30, Y0), Size = UDim2.fromOffset(340, 120),
-		BackgroundTransparency = 1, Image = Asset("spark_07"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
-	}, L)
-	local strikeArcR = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(X0 - 30, Y0), Size = UDim2.fromOffset(340, 120),
-		BackgroundTransparency = 1, Image = Asset("spark_07"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
+	local boltSide2 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0 + fw * 0.28, -40), Size = UDim2.fromOffset(140, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED_HOT, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
 	}, L)
 
-	-- Cụm Vụ Nổ Bùng Phát Từ Repo Của Bạn (scorch_01 + muzzle_01 + muzzle_05 + magic_03 + star_08 + star_02)
+	-- Cụm Vụ Nổ (đặt ZIndex 7-9 để 32 mảnh kính vỡ của xe ZIndex 11 bay RÕ RÀNG phía trước!)
 	local blastScorch = new("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.6, M * 0.6),
-		BackgroundTransparency = 1, Image = Asset("scorch_01"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 8,
+		BackgroundTransparency = 1, Image = Asset("scorch_01"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
 	}, L)
 	local blastMuzzle1 = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.82), Position = UDim2.fromOffset(X0, Y0 + 70), Size = UDim2.fromOffset(M * 0.72, M * 0.72),
-		BackgroundTransparency = 1, Image = Asset("muzzle_01"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 10,
+		AnchorPoint = Vector2.new(0.5, 0.8), Position = UDim2.fromOffset(X0, Y0 + 70), Size = UDim2.fromOffset(M * 0.62, M * 0.62),
+		BackgroundTransparency = 1, Image = Asset("muzzle_01"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 8,
 	}, L)
 	local blastMuzzle5 = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.8), Position = UDim2.fromOffset(X0, Y0 + 50), Size = UDim2.fromOffset(M * 0.62, M * 0.62),
-		BackgroundTransparency = 1, Image = Asset("muzzle_05"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
+		AnchorPoint = Vector2.new(0.5, 0.8), Position = UDim2.fromOffset(X0, Y0 + 50), Size = UDim2.fromOffset(M * 0.54, M * 0.54),
+		BackgroundTransparency = 1, Image = Asset("muzzle_05"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 8,
 	}, L)
 	local blastRing = new("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.3, M * 0.3),
-		BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 11,
+		BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
 	}, L)
 	local blastStar = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.55, M * 0.55),
-		BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 11,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.45, M * 0.45),
+		BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
 	}, L)
 	local blastCore = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.4, M * 0.4),
-		BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.35, M * 0.35),
+		BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
 	}, L)
 
-	local tiles, glassShards, pts = nil, nil, {}
-	for i = 1, 40 do
+	-- Hạt sáng mềm star_02 cho cả vụ nổ & hội tụ vào menu (KHÔNG dùng mảnh Frame chữ nhật liti!)
+	local tiles, pts = nil, {}
+	for i = 1, 44 do
 		pts[i] = {
 			f = new("ImageLabel", {
 				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = Asset("star_02"),
@@ -843,7 +889,7 @@ local function runIntro()
 		if not tiles then
 			tiles = {}
 			carCard.Visible = false
-			local cols, rows = 6, 4
+			local cols, rows = 8, 4
 			local P = Vector2.new(X0 - fx, Y0 - fy)
 			local D = math.sqrt(fw * fw + fh * fh)
 			for i = 0, cols - 1 do
@@ -854,28 +900,28 @@ local function runIntro()
 					local cx, cy = x1 + tw_ / 2, y1 + th_ / 2
 					local dx, dy = cx - P.X, cy - P.Y
 					local d = math.max(1, math.sqrt(dx * dx + dy * dy))
-					local sp = (440 + 1180 * (1 - math.min(1, d / D))) * rnd(0.75, 1.25)
+					local sp = (460 + 1250 * (1 - math.min(1, d / D))) * rnd(0.75, 1.25)
 					local tg = new("CanvasGroup", {
 						AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(fx + cx, fy + cy),
-						Size = UDim2.fromOffset(tw_ + 1, th_ + 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 9,
+						Size = UDim2.fromOffset(tw_ + 1, th_ + 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 11,
 					}, L)
 					local ts = new("UIScale", { Scale = 1 }, tg)
 					local cl = carArt:Clone()
 					cl.Position = UDim2.fromOffset(-x1, -y1)
 					cl.Size = UDim2.fromOffset(fw, fh)
 					cl.Parent = tg
-					stroke(tg, 1.4, 0.25, WHITE)
-					tiles[#tiles + 1] = { g = tg, sc = ts, cx = cx, cy = cy, vx = dx / d * sp, vy = dy / d * sp - 90, rot = rnd(-5, 5) }
+					stroke(tg, 1, 0.65, WHITE)
+					tiles[#tiles + 1] = { g = tg, sc = ts, cx = cx, cy = cy, vx = dx / d * sp, vy = dy / d * sp - 110, rot = rnd(-5.5, 5.5) }
 				end
 			end
 		end
-		local al = 1 - sm((s - 0.35) / 1.15)
+		local al = 1 - sm((s - 0.4) / 1.15)
 		for _, o in ipairs(tiles) do
 			if al <= 0 then o.g.Visible = false
 			else
-				o.g.Position = UDim2.fromOffset(fx + o.cx + o.vx * s, fy + o.cy + o.vy * s + 460 * s * s)
+				o.g.Position = UDim2.fromOffset(fx + o.cx + o.vx * s, fy + o.cy + o.vy * s + 440 * s * s)
 				o.g.Rotation = math.deg(o.rot * s)
-				o.sc.Scale = 1 + 0.18 * s
+				o.sc.Scale = 1 + 0.16 * s
 				o.g.GroupTransparency = 1 - al
 			end
 		end
@@ -886,7 +932,7 @@ local function runIntro()
 	local TL, CARD_T, BOLT_T = 2.8, 1.35, 1.15
 	local TH = TL + CARD_T + BOLT_T
 	local msgs = { { 0, "Khởi tạo" }, { 30, "Nạp sprite VFX" }, { 65, "Nạp Cockpit UI" }, { 92, "Sẵn sàng" } }
-	local t0, ptsInit = os.clock(), false
+	local t0, lastBolt, ptsInit = os.clock(), -1, false
 
 	while gui.Parent do
 		if skipped then break end
@@ -923,8 +969,8 @@ local function runIntro()
 		local s  = t - TH
 		introDim = (s < 0) and sm(t / 0.5) or 1
 
-		-- PHA 2: THẺ SIÊU XE + MÂY PLASMA + CỘT SÉT DỌC THẲNG TỪ TRỜI ĐÁNH XUỐNG
-		if ct >= 0 and s < 0.16 then
+		-- PHA 2: THẺ SIÊU XE + CỘT SÉT FULL MÀN HÌNH TỪ TRỜI ĐÁNH XUYÊN XUỐNG ĐÁY
+		if ct >= 0 and s < 0 then
 			local ca = sm(ct / 0.4)
 			carCard.Visible = true
 			carCard.GroupTransparency = 1 - ca
@@ -935,47 +981,59 @@ local function runIntro()
 			plasmaWeb.Rotation = (t * 75) % 360
 		end
 
-		if bt >= 0 and s < 0.16 then
-			local reach = eo(math.min(1, bt / 0.15))
-			local jitX = rnd(-8, 8)
-			boltCore.Position = UDim2.fromOffset(X0 + jitX, -20)
+		if bt >= 0 and s < 0.14 then
+			local reach = eo(math.min(1, bt / 0.12))
+			local fullH = (V0.Y + 80) * reach
+			local jitX = rnd(-10, 10)
+			boltCore.Position = UDim2.fromOffset(X0 + jitX, -40)
 			boltAura.Position = boltCore.Position
-			boltCore.Size = UDim2.fromOffset(180 + 50 * math.sin(bt * 35), (Y0 + 35) * reach)
-			boltAura.Size = UDim2.fromOffset(330 + 70 * math.cos(bt * 28), (Y0 + 35) * reach)
-			boltCore.ImageTransparency = (math.random() < 0.18) and 0.25 or 0
-			boltAura.ImageTransparency = 0.2 + 0.2 * math.sin(bt * 26)
+			boltCore.Size = UDim2.fromOffset(220 + 60 * math.sin(bt * 38), fullH)
+			boltAura.Size = UDim2.fromOffset(440 + 90 * math.cos(bt * 30), fullH)
+			boltCore.ImageTransparency = (math.random() < 0.15) and 0.25 or 0
+			boltAura.ImageTransparency = 0.15 + 0.2 * math.sin(bt * 26)
 
-			if reach > 0.75 then
-				strikeImpact.ImageTransparency = 0.1 + 0.2 * math.sin(bt * 32)
-				strikeImpact.Rotation = (bt * 180) % 360
-				strikeArcL.ImageTransparency = rnd(0.05, 0.35)
-				strikeArcR.ImageTransparency = rnd(0.05, 0.35)
-				strikeArcL.Rotation = rnd(-14, 14)
-				strikeArcR.Rotation = rnd(-14, 14)
+			-- 2 tia sét phụ toàn chiều cao + các nhánh ziczac jag() đánh khắp màn hình mỗi 0.055s
+			boltSide1.Size = UDim2.fromOffset(150, fullH)
+			boltSide2.Size = UDim2.fromOffset(150, fullH)
+			if bt - lastBolt > 0.055 then
+				lastBolt = bt
+				boltSide1.Position = UDim2.fromOffset(X0 - fw * rnd(0.2, 0.42), -40)
+				boltSide2.Position = UDim2.fromOffset(X0 + fw * rnd(0.2, 0.42), -40)
+				boltSide1.ImageTransparency = (bt > 0.22 and math.random() < 0.7) and rnd(0.1, 0.45) or 1
+				boltSide2.ImageTransparency = (bt > 0.35 and math.random() < 0.7) and rnd(0.1, 0.45) or 1
+				boltLayer:ClearAllChildren()
+				local endY = -40 + fullH
+				local mainPts = jag(Vector2.new(X0 + rnd(-30, 30), -40), Vector2.new(X0 + rnd(-25, 25), endY), 0.18, 4)
+				drawBolt(boltLayer, mainPts, 4.5, 2, Vector2.new(X0, V0.Y))
+				if reach > 0.65 then
+					local sideEdge = (math.random() < 0.5) and 0 or V0.X
+					local branch = jag(Vector2.new(X0, rnd(Y0 * 0.4, Y0 * 1.2)), Vector2.new(sideEdge, rnd(0, V0.Y)), 0.25, 3)
+					drawBolt(boltLayer, branch, 2.5, 1, Vector2.new(sideEdge, Y0))
+				end
 			end
 			local amp = 8 + 16 * math.clamp(bt / BOLT_T, 0, 1)
 			L.Position = UDim2.fromOffset(rnd(-amp, amp), rnd(-amp, amp))
 		else
 			boltCore.ImageTransparency = 1
 			boltAura.ImageTransparency = 1
-			strikeImpact.ImageTransparency = 1
-			strikeArcL.ImageTransparency = 1
-			strikeArcR.ImageTransparency = 1
+			boltSide1.ImageTransparency = 1
+			boltSide2.ImageTransparency = 1
+			if #boltLayer:GetChildren() > 0 then boltLayer:ClearAllChildren() end
 		end
 
-		-- PHA 3: BÙNG NỔ (SCORCH_01 + MUZZLE_01 + MUZZLE_05 + MAGIC_03 + STAR_08) & VỠ 24 MẢNH KÍNH
+		-- PHA 3: BÙNG NỔ & VỠ 32 MẢNH KÍNH XE SẮC NÉT
 		if s >= 0 then
-			if s < 2.0 then
+			if s < 1.9 then
 				blk.Visible = true
-				blk.BackgroundTransparency = s > 1.5 and sm((s - 1.5) / 0.5) or 0.15
+				blk.BackgroundTransparency = s > 1.35 and sm((s - 1.35) / 0.55) or 0.18
 			else
 				blk.Visible = false
 			end
-			if s < 0.32 then
-				local fk = s / 0.32
+			if s < 0.24 then
+				local fk = s / 0.24
 				flash.Visible = true
 				flash.BackgroundColor3 = WHITE:Lerp(RED, fk * 0.4)
-				flash.BackgroundTransparency = 0.15 + 0.85 * fk
+				flash.BackgroundTransparency = 0.25 + 0.75 * fk
 			else
 				flash.Visible = false
 			end
@@ -987,52 +1045,33 @@ local function runIntro()
 				tiles = nil
 			end
 
-			if s < 1.75 then
+			if s < 1.65 then
 				local kIn = eo(math.min(1, s / 0.25))
-				local kOut = sm((s - 0.45) / 1.2)
+				local kOut = sm((s - 0.35) / 1.1)
 
 				blastScorch.Size = UDim2.fromOffset(M * (0.28 + 0.85 * kIn), M * (0.28 + 0.85 * kIn))
 				blastScorch.Rotation = s * 45
-				blastScorch.ImageTransparency = 0.05 + 0.95 * kOut
+				blastScorch.ImageTransparency = 0.15 + 0.85 * kOut
 
-				blastMuzzle1.Size = UDim2.fromOffset(M * (0.32 + 0.72 * kIn), M * (0.32 + 0.72 * kIn))
-				blastMuzzle1.ImageTransparency = 0.06 + 0.94 * sm((s - 0.3) / 1.0)
+				blastMuzzle1.Size = UDim2.fromOffset(M * (0.28 + 0.62 * kIn), M * (0.28 + 0.62 * kIn))
+				blastMuzzle1.ImageTransparency = 0.22 + 0.78 * sm((s - 0.25) / 0.9)
 
-				blastMuzzle5.Size = UDim2.fromOffset(M * (0.25 + 0.58 * kIn), M * (0.25 + 0.58 * kIn))
-				blastMuzzle5.ImageTransparency = 0.12 + 0.88 * sm((s - 0.22) / 0.95)
+				blastMuzzle5.Size = UDim2.fromOffset(M * (0.22 + 0.52 * kIn), M * (0.22 + 0.52 * kIn))
+				blastMuzzle5.ImageTransparency = 0.2 + 0.8 * sm((s - 0.2) / 0.85)
 
-				local rSize = M * (0.18 + 1.35 * eo(math.min(1, s / 0.95)))
+				local rSize = M * (0.18 + 1.25 * eo(math.min(1, s / 0.9)))
 				blastRing.Size = UDim2.fromOffset(rSize, rSize)
 				blastRing.Rotation = -s * 80
-				blastRing.ImageTransparency = 0.1 + 0.9 * sm(s / 1.0)
+				blastRing.ImageTransparency = 0.15 + 0.85 * sm(s / 0.95)
 
-				blastStar.Size = UDim2.fromOffset(M * (0.3 + 0.65 * kIn), M * (0.3 + 0.65 * kIn))
+				blastStar.Size = UDim2.fromOffset(M * (0.25 + 0.55 * kIn), M * (0.25 + 0.55 * kIn))
 				blastStar.Rotation = s * 32
-				blastStar.ImageTransparency = 0.05 + 0.95 * sm((s - 0.18) / 0.8)
+				blastStar.ImageTransparency = 0.15 + 0.85 * sm((s - 0.15) / 0.75)
 
-				blastCore.Size = UDim2.fromOffset(M * (0.25 + 0.6 * kIn), M * (0.25 + 0.6 * kIn))
-				blastCore.ImageTransparency = 0.1 + 0.9 * kOut
+				blastCore.Size = UDim2.fromOffset(M * (0.22 + 0.55 * kIn), M * (0.22 + 0.55 * kIn))
+				blastCore.ImageTransparency = 0.18 + 0.82 * kOut
 
-				if not glassShards then
-					glassShards = {}
-					for i = 1, 30 do
-						local sz = rnd(8, 22)
-						local f = new("Frame", {
-							AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = (i % 2 == 0) and RED or WHITE,
-							BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 13,
-							Size = UDim2.fromOffset(sz, sz * rnd(0.35, 0.85)), Position = UDim2.fromOffset(X0, Y0), Rotation = rnd(0, 360),
-						}, L)
-						stroke(f, 1.1, 0.25, WHITE)
-						local a, sp = rnd(0, 6.283), rnd(450, 1280) * (M / 800)
-						glassShards[i] = { f = f, r = f.Rotation, vx = math.cos(a) * sp, vy = math.sin(a) * sp - 180, vr = rnd(-550, 550) }
-					end
-				end
-				for _, o in ipairs(glassShards) do
-					o.f.Position = UDim2.fromOffset(X0 + o.vx * s, Y0 + o.vy * s + 480 * s * s)
-					o.f.Rotation = o.r + o.vr * s
-					o.f.BackgroundTransparency = 0.45 + 0.55 * sm(s / 1.45)
-				end
-				local amp = 26 * (1 - kOut) * (1 - kOut)
+				local amp = 24 * (1 - kOut) * (1 - kOut)
 				L.Position = UDim2.fromOffset(rnd(-amp, amp), rnd(-amp, amp))
 			else
 				blastScorch.ImageTransparency = 1
