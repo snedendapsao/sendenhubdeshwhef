@@ -16,7 +16,7 @@ local AUTO_SKIP = false -- false = full Intro Sét Dài + Vụ Nổ + Vỡ Kính
 local BASE_URL = "https://raw.githubusercontent.com/snedendapsao/sendenhubdeshwhef/main/images/"
 local FILES = {
 	car       = "0ff0fcb3-0e6c-4ade-8efa-b695551f6c46.jpg",
-	logo      = "1aac27b2-15eb-4438-956b-18960c2c885f.jpg",
+	logo      = "1aac27b2-15eb-4438-956b-18960c2c883f.jpg",
 	magic_03  = "magic_03.png",
 	muzzle_01 = "muzzle_01.png",
 	muzzle_05 = "muzzle_05.png",
@@ -31,10 +31,10 @@ local FILES = {
 
 local Asset, WaitCoreAssets
 do
-	local CACHE_VER = "senden_v5"
+	local CACHE_VER = "senden_v6"
 	local env = (getgenv and getgenv()) or _G
-	local mem = env.Senden_AssetMem5 or {}
-	env.Senden_AssetMem5 = mem
+	local mem = env.Senden_AssetMem6 or {}
+	env.Senden_AssetMem6 = mem
 	local resolved = {}
 
 	local function validImg(b)
@@ -237,7 +237,7 @@ local dimmer = new("Frame", {
 }, gui)
 local blurFx = new("BlurEffect", { Name = "Senden_Blur", Size = 0 }, Lighting)
 
-local BW, BH, SIDE_W, LOGO = 860, 490, 204, 78
+local BW, BH, SIDE_W, LOGO = 860, 490, 204, 58
 local function vp()
 	local cam = workspace.CurrentCamera
 	return cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -574,22 +574,18 @@ do
 end
 
 -- =========================================================
--- 5. NÚT LOGO XOÁY NĂNG LƯỢNG (TWIRL_03 + MAGIC_03) & MORPH
+-- 5. NÚT LOGO NHỎ GỌN (ĐỨNG YÊN KHÔNG XOAY) & MORPH
 -- =========================================================
 local logo = new("Frame", {
 	Name = "logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(lcx, lcy), Size = UDim2.fromOffset(LOGO, LOGO),
-	BackgroundColor3 = Color3.fromRGB(16, 8, 10), BackgroundTransparency = 0.08, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 40,
+	BackgroundColor3 = Color3.fromRGB(14, 6, 8), BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 40,
 }, gui)
 corner(logo, 99)
 local logoScale = new("UIScale", { Scale = 1 }, logo)
-stroke(logo, 2, 0.15, RED)
-local logoTwirl = new("ImageLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.65, LOGO * 1.65),
-	BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 0.2, ScaleType = Enum.ScaleType.Fit, ZIndex = 38,
-}, logo)
-local logoMagic = new("ImageLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.4, LOGO * 1.4),
-	BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = WHITE, ImageTransparency = 0.5, ScaleType = Enum.ScaleType.Fit, ZIndex = 39,
+stroke(logo, 1.6, 0.15, RED)
+local logoGlow = new("ImageLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.45, LOGO * 1.45),
+	BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Fit, ZIndex = 38,
 }, logo)
 local logoImg = new("ImageLabel", {
 	BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Asset("logo"), ScaleType = Enum.ScaleType.Crop, ZIndex = 41,
@@ -670,8 +666,7 @@ local function collapse()
 		logoScale.Scale = 0.82
 		logo.Visible = true
 		tw(logoImg, 0.18, { ImageTransparency = 0 })
-		tw(logoTwirl, 0.18, { ImageTransparency = 0.2 })
-		tw(logoMagic, 0.18, { ImageTransparency = 0.5 })
+		tw(logoGlow, 0.18, { ImageTransparency = 0.45 })
 		tw(logoScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	end)
 	task.delay(0.46, function() shell.Visible = false; busy = false end)
@@ -690,8 +685,7 @@ local function expand()
 	content.Parent = win
 	shell.Visible = true
 	tw(logoImg, 0.12, { ImageTransparency = 1 })
-	tw(logoTwirl, 0.12, { ImageTransparency = 1 })
-	tw(logoMagic, 0.12, { ImageTransparency = 1 })
+	tw(logoGlow, 0.12, { ImageTransparency = 1 })
 	task.delay(0.14, function() logo.Visible = false end)
 	tw(shell, 0.48, { Size = UDim2.fromOffset(BW, BH), Position = UDim2.fromOffset(winX, winY) })
 	tw(uiScale, 0.48, { Scale = curScale })
@@ -759,21 +753,17 @@ local function runIntro()
 	stroke(skipBtn, 1.4, 0.25, RED)
 	skipBtn.Activated:Connect(function() skipped = true end)
 
-	-- PHA 1: LOADING (LOGO TRÒN + TWIRL_03 + MAGIC_03 TÁCH PHÔNG SẠCH)
-	local ldTwirl = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(290, 290),
-		BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 1,
-	}, stage)
-	local ldMagic = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(238, 238),
-		BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
+	-- PHA 1: LOADING (LOGO NHỎ GỌN ĐỨNG YÊN KHÔNG XOAY)
+	local ldGlow = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(185, 185),
+		BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
 	}, stage)
 	local ldLogo = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(156, 156),
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(124, 124),
 		BackgroundTransparency = 1, Image = Asset("logo"), ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 4,
 	}, stage)
 	corner(ldLogo, 99)
-	local ldStroke = stroke(ldLogo, 2.2, 1, RED)
+	local ldStroke = stroke(ldLogo, 1.8, 1, RED)
 
 	local ldTitle = new("TextLabel", {
 		BackgroundTransparency = 1, Position = UDim2.fromOffset(425, 175), Size = UDim2.fromOffset(460, 68),
@@ -927,7 +917,7 @@ local function runIntro()
 		end
 	end
 
-	pcall(function() ContentProvider:PreloadAsync({ ldLogo, ldTwirl, ldMagic, carCard, boltCore, blastScorch, blastMuzzle1, blastMuzzle5, blastRing }) end)
+	pcall(function() ContentProvider:PreloadAsync({ ldLogo, ldGlow, carCard, boltCore, blastScorch, blastMuzzle1, blastMuzzle5, blastRing }) end)
 
 	local TL, CARD_T, BOLT_T = 2.8, 1.35, 1.15
 	local TH = TL + CARD_T + BOLT_T
@@ -944,12 +934,9 @@ local function runIntro()
 			local pg = 100 * (0.85 * pu + 0.15 * sm(pu))
 			local al = sm(t / 0.45) * (1 - sm((t - TL) / 0.35))
 			ldLogo.ImageTransparency = 1 - al
-			ldLogo.Size = UDim2.fromOffset(156 + math.sin(t * 2.8) * 5, 156 + math.sin(t * 2.8) * 5)
+			ldLogo.Size = UDim2.fromOffset(124, 124)
 			ldStroke.Transparency = 1 - 0.85 * al
-			ldTwirl.ImageTransparency = 1 - 0.78 * al
-			ldTwirl.Rotation = (t * 95) % 360
-			ldMagic.ImageTransparency = 1 - 0.55 * al
-			ldMagic.Rotation = -(t * 50) % 360
+			ldGlow.ImageTransparency = 1 - 0.55 * al
 			ldTitle.TextTransparency = 1 - al
 			ldSub.TextTransparency = 1 - 0.8 * al
 			ldSub.Text = "L O A D I N G " .. string.rep(".", math.floor(t * 3) % 4)
@@ -1140,8 +1127,7 @@ local function runIntro()
 		logo.Position = UDim2.fromOffset(lcx, lcy)
 		logoScale.Scale = 1
 		logoImg.ImageTransparency = 0
-		logoTwirl.ImageTransparency = 0.2
-		logoMagic.ImageTransparency = 0.5
+		logoGlow.ImageTransparency = 0.45
 		logo.Visible = true
 		expand()
 	else
@@ -1226,8 +1212,7 @@ conns[#conns + 1] = RunService.RenderStepped:Connect(function(dt)
 	end
 
 	if logo.Visible then
-		logoTwirl.Rotation = (t * 90) % 360
-		logoMagic.Rotation = -(t * 42) % 360
+		logoGlow.ImageTransparency = 0.45 + 0.12 * math.sin(t * 2.6)
 	end
 end)
 
