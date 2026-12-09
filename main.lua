@@ -1,4 +1,3 @@
-
 local Players         = game:GetService("Players")
 local RunService      = game:GetService("RunService")
 local TweenService    = game:GetService("TweenService")
@@ -16,28 +15,28 @@ local AUTO_SKIP = false -- false = full Intro Sét Dài + Vụ Nổ + Vỡ Kính
 -- =========================================================
 local BASE_URL = "https://raw.githubusercontent.com/snedendapsao/sendenhubdeshwhef/main/images/"
 local FILES = {
-	car        = "0ff0fcb3-0e6c-4ade-8efa-b695551f6c46.jpg",
-	car_lights = "car_lights.png",
-	car_studio = "car_studio.png",
-	logo       = "1aac27b2-15eb-4438-956b-18960c2c883f.jpg",
-	magic_03   = "magic_03.png",
-	muzzle_01  = "muzzle_01.png",
-	muzzle_05  = "muzzle_05.png",
-	scorch_01  = "scorch_01.png",
-	spark_02   = "spark_02.png",
-	spark_06   = "spark_06.png",
-	spark_07   = "spark_07.png",
-	star_02    = "star_02.png",
-	star_08    = "star_08.png",
-	twirl_03   = "twirl_03.png",
+	car              = "0ff0fcb3-0e6c-4ade-8efa-b695551f6c46.jpg",
+	car_front        = "car_front.png",
+	car_front_lights = "car_front_lights.png",
+	logo             = "1aac27b2-15eb-4438-956b-18960c2c883f.jpg",
+	magic_03         = "magic_03.png",
+	muzzle_01        = "muzzle_01.png",
+	muzzle_05        = "muzzle_05.png",
+	scorch_01        = "scorch_01.png",
+	spark_02         = "spark_02.png", -- Mây điện plasma
+	spark_06         = "spark_06.png", -- Tia sét DỌC thẳng
+	spark_07         = "spark_07.png", -- Tia sét NGANG
+	star_02          = "star_02.png",  -- Quầng sáng 4 cánh mềm + halo
+	star_08          = "star_08.png",  -- Lens flare 8 cánh sắc
+	twirl_03         = "twirl_03.png", -- Vòng xoáy năng lượng
 }
 
 local Asset, WaitCoreAssets
 do
-	local CACHE_VER = "senden_v7"
+	local CACHE_VER = "senden_v9"
 	local env = (getgenv and getgenv()) or _G
-	local mem = env.Senden_AssetMem7 or {}
-	env.Senden_AssetMem7 = mem
+	local mem = env.Senden_AssetMem9 or {}
+	env.Senden_AssetMem9 = mem
 	local resolved = {}
 
 	local function validImg(b)
@@ -61,7 +60,7 @@ do
 		return nil
 	end
 	function Asset(key)
-		if resolved[key] ~= nil then return resolved[key] end
+		if resolved[key] and resolved[key] ~= "" then return resolved[key] end
 		local ok, id = pcall(function()
 			local getA = getcustomasset or getsynasset
 			if not getA then return nil end
@@ -71,8 +70,9 @@ do
 			end
 			return getA(cf)
 		end)
-		resolved[key] = (ok and id) or ""
-		return resolved[key]
+		local out = (ok and id) or ""
+		if out ~= "" then resolved[key] = out end
+		return out
 	end
 	local keys, qi = {}, 0
 	for k in pairs(FILES) do keys[#keys + 1] = k end
@@ -89,7 +89,7 @@ do
 	function WaitCoreAssets(timeout)
 		local t0 = os.clock()
 		while os.clock() - t0 < (timeout or 4.5) do
-			if mem.car and mem.logo and mem.car_lights and mem.car_studio then break end
+			if mem.car and mem.logo and mem.spark_06 and mem.scorch_01 and mem.muzzle_01 and mem.twirl_03 then break end
 			task.wait(0.05)
 		end
 	end
@@ -263,68 +263,55 @@ local shell = new("Frame", {
 local uiScale = new("UIScale", { Scale = curScale }, shell)
 
 local bg = new("Frame", {
-	Name = "bg", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(5, 3, 4),
+	Name = "bg", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 8, 10),
 	BorderSizePixel = 0, Active = true,
 }, shell)
 local bgCorner = corner(bg, 18)
-local bgStroke = stroke(bg, 1.4, 0.25, RED)
+local bgStroke = stroke(bg, 1.6, 0.2, RED)
 
--- Nền Studio Tối: Chữ khổng lồ SENDEN (ZIndex 1) -> Thân xe Studio (ZIndex 2) -> Đèn LED chữ Y (ZIndex 3)
+-- Nền Siêu Xe đỏ-đen (bản gốc menu cũ) + Đèn Pha + Vortex + Laser Sweep
 local art = new("CanvasGroup", {
 	Name = "art", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
 }, bg)
 local artCorner = corner(art, 18)
 
-local giantWord = new("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.55, 0.24), Size = UDim2.fromScale(1.1, 0.45),
-	BackgroundTransparency = 1, Text = "SENDEN", Font = FONTB, TextSize = 158,
-	TextColor3 = Color3.fromRGB(165, 16, 26), TextTransparency = 0.72, ZIndex = 1,
-}, art)
-
 local ZOOM = 1.12
-local studioSrc = Asset("car_studio")
-local lightsSrc = Asset("car_lights")
 local carImg = new("ImageLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.54, 0.5), Size = UDim2.fromScale(ZOOM, ZOOM),
-	BackgroundTransparency = 1, Image = (studioSrc ~= "" and studioSrc or Asset("car")), ScaleType = Enum.ScaleType.Crop,
-	ImageColor3 = Color3.fromRGB(238, 238, 238), ZIndex = 2,
+	BackgroundTransparency = 1, Image = Asset("car"), ScaleType = Enum.ScaleType.Crop,
+	ImageColor3 = Color3.fromRGB(235, 235, 235), ZIndex = 1,
 }, art)
-local carLights = new("ImageLabel", {
-	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-	Image = lightsSrc, ScaleType = Enum.ScaleType.Crop,
-	ImageColor3 = WHITE, ImageTransparency = 0.15, ZIndex = 3,
-}, carImg)
 
 -- 2 Lens-Flare gắn thẳng vào 2 đèn pha chữ Y của Lamborghini
 local hlRight = new("ImageLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.375, 0.67), Size = UDim2.fromOffset(190, 190),
-	BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 0.28,
-	ScaleType = Enum.ScaleType.Fit, ZIndex = 4,
+	BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 0.22,
+	ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 }, carImg)
 local hlRightGlow = new("ImageLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.375, 0.67), Size = UDim2.fromOffset(250, 250),
-	BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 0.45,
-	ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
+	BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 0.42,
+	ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
 }, carImg)
 local hlLeft = new("ImageLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.055, 0.66), Size = UDim2.fromOffset(120, 120),
-	BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = RED_HOT, ImageTransparency = 0.35,
-	ScaleType = Enum.ScaleType.Fit, ZIndex = 4,
+	BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = RED_HOT, ImageTransparency = 0.32,
+	ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 }, carImg)
 
-local artMask = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 4, 5), BorderSizePixel = 0, ZIndex = 3 }, art)
+local artMask = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 5, 7), BorderSizePixel = 0, ZIndex = 2 }, art)
 new("UIGradient", {
 	Rotation = 0,
 	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.36, 0.3),
-		NumberSequenceKeypoint.new(1, 0.65),
+		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0.36, 0.26),
+		NumberSequenceKeypoint.new(1, 0.56),
 	}),
 }, artMask)
 
 local bgVortex = new("ImageLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.76, 0.46), Size = UDim2.fromOffset(480, 480),
-	BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 0.82,
+	BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 0.8,
 	ScaleType = Enum.ScaleType.Fit, ZIndex = 3,
 }, art)
 
@@ -590,7 +577,7 @@ do
 end
 
 -- =========================================================
--- 5. NÚT LOGO NHỎ GỌN (ĐỨNG YÊN KHÔNG XOAY) & MORPH
+-- 5. NÚT LOGO NHỎ (ĐỨNG YÊN BÊN TRONG, VIỀN TWIRL_03 + MAGIC_03 XOAY NGOÀI)
 -- =========================================================
 local logo = new("Frame", {
 	Name = "logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(lcx, lcy), Size = UDim2.fromOffset(LOGO, LOGO),
@@ -598,10 +585,14 @@ local logo = new("Frame", {
 }, gui)
 corner(logo, 99)
 local logoScale = new("UIScale", { Scale = 1 }, logo)
-stroke(logo, 1.6, 0.15, RED)
-local logoGlow = new("ImageLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.45, LOGO * 1.45),
-	BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Fit, ZIndex = 38,
+stroke(logo, 1.8, 0.15, RED)
+local logoTwirl = new("ImageLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.65, LOGO * 1.65),
+	BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 0.22, ScaleType = Enum.ScaleType.Fit, ZIndex = 38,
+}, logo)
+local logoMagic = new("ImageLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LOGO * 1.38, LOGO * 1.38),
+	BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = WHITE, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Fit, ZIndex = 39,
 }, logo)
 local logoImg = new("ImageLabel", {
 	BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Asset("logo"), ScaleType = Enum.ScaleType.Crop, ZIndex = 41,
@@ -682,7 +673,8 @@ local function collapse()
 		logoScale.Scale = 0.82
 		logo.Visible = true
 		tw(logoImg, 0.18, { ImageTransparency = 0 })
-		tw(logoGlow, 0.18, { ImageTransparency = 0.45 })
+		tw(logoTwirl, 0.18, { ImageTransparency = 0.22 })
+		tw(logoMagic, 0.18, { ImageTransparency = 0.45 })
 		tw(logoScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	end)
 	task.delay(0.46, function() shell.Visible = false; busy = false end)
@@ -701,7 +693,8 @@ local function expand()
 	content.Parent = win
 	shell.Visible = true
 	tw(logoImg, 0.12, { ImageTransparency = 1 })
-	tw(logoGlow, 0.12, { ImageTransparency = 1 })
+	tw(logoTwirl, 0.12, { ImageTransparency = 1 })
+	tw(logoMagic, 0.12, { ImageTransparency = 1 })
 	task.delay(0.14, function() logo.Visible = false end)
 	tw(shell, 0.48, { Size = UDim2.fromOffset(BW, BH), Position = UDim2.fromOffset(winX, winY) })
 	tw(uiScale, 0.48, { Scale = curScale })
@@ -744,11 +737,13 @@ conns[#conns + 1] = UIS.InputBegan:Connect(function(input, gp)
 end)
 
 -- =========================================================
--- 6. INTRO SIÊU XE TỪ BÓNG TỐI (BẬT ĐÈN PHA -> LỘ XE -> CHỮ SENDEN -> HIỆN UI)
+-- 6. INTRO: LOADING (LOGO ĐỨNG YÊN + VIỀN XOAY) -> ĐÈN PHA & REVUELTO -> SÉT FULL MÀN HÌNH -> VỤ NỔ VỠ KÍNH -> VỀ MENU CŨ
 -- =========================================================
 local function runIntro()
 	local V0 = vp()
 	local k = math.min(V0.X / 960, V0.Y / 540)
+	local M = math.max(V0.X, V0.Y)
+	local X0, Y0 = V0.X / 2, V0.Y * 0.5
 	introActive = true
 
 	local L = new("Frame", { Name = "intro", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Active = false }, gui)
@@ -760,154 +755,400 @@ local function runIntro()
 
 	local skipped = false
 	local skipBtn = new("TextButton", {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(118, 36),
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(124, 38),
 		BackgroundColor3 = Color3.fromRGB(16, 10, 12), BackgroundTransparency = 0.25, AutoButtonColor = false,
-		Text = "Bỏ qua  »", Font = FONTB, TextSize = 13, TextColor3 = WHITE, ZIndex = 70,
+		Text = "Bỏ qua  »", Font = FONTB, TextSize = 14, TextColor3 = WHITE, ZIndex = 70,
 	}, gui)
 	corner(skipBtn, 10)
-	stroke(skipBtn, 1.3, 0.3, RED)
+	stroke(skipBtn, 1.4, 0.25, RED)
 	skipBtn.Activated:Connect(function() skipped = true end)
 
-	-- PHA 0: LOADING TỐI GIẢN (LOGO NHỎ ĐỨNG YÊN + THANH TIẾN TRÌNH MẢNH)
-	local ldGlow = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(275, 270), Size = UDim2.fromOffset(175, 175),
-		BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
+	-- PHA 1: LOADING (LOGO ĐỨNG YÊN BÊN TRONG + VIỀN TWIRL_03 & MAGIC_03 XOAY NGOÀI)
+	local ldTwirl = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(220, 220),
+		BackgroundTransparency = 1, Image = Asset("twirl_03"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 1,
+	}, stage)
+	local ldMagic = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(182, 182),
+		BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
 	}, stage)
 	local ldLogo = new("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(275, 270), Size = UDim2.fromOffset(112, 112),
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(250, 270), Size = UDim2.fromOffset(124, 124),
 		BackgroundTransparency = 1, Image = Asset("logo"), ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 4,
 	}, stage)
 	corner(ldLogo, 99)
-	local ldStroke = stroke(ldLogo, 1.6, 1, RED)
+	local ldStroke = stroke(ldLogo, 2.0, 1, RED)
 
 	local ldTitle = new("TextLabel", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(415, 195), Size = UDim2.fromOffset(420, 56),
-		Text = 'SENDEN <font color="rgb(255,42,58)">HUB</font>', RichText = true, Font = FONTB, TextSize = 46,
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(415, 175), Size = UDim2.fromOffset(460, 68),
+		Text = 'SENDEN <font color="rgb(255,42,58)">HUB</font>', RichText = true, Font = FONTB, TextSize = 54,
 		TextColor3 = WHITE, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
 	}, stage)
+	local ldSub = new("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(415, 246), Size = UDim2.fromOffset(440, 22),
+		Text = "L O A D I N G", Font = FONT, TextSize = 14, TextColor3 = DIM, TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
+	}, stage)
 	local ldTrack = new("Frame", {
-		Position = UDim2.fromOffset(415, 268), Size = UDim2.fromOffset(330, 5),
+		Position = UDim2.fromOffset(415, 290), Size = UDim2.fromOffset(380, 7),
 		BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3,
 	}, stage)
 	corner(ldTrack, 99)
 	local ldFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = RED, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4 }, ldTrack)
 	corner(ldFill, 99)
-	local ldPct = new("TextLabel", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(415, 282), Size = UDim2.fromOffset(330, 18),
-		Text = "INITIALIZING  ·  0%", Font = FONT, TextSize = 11, TextColor3 = DIM, TextTransparency = 1,
+	local ldMsg = new("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(415, 306), Size = UDim2.fromOffset(260, 20),
+		Text = "Khởi tạo", Font = FONT, TextSize = 13, TextColor3 = DIM, TextTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3,
 	}, stage)
+	local ldPct = new("TextLabel", {
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(705, 305), Size = UDim2.fromOffset(100, 20),
+		Text = "0%", Font = FONTB, TextSize = 15, TextColor3 = WHITE, TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3,
+	}, stage)
 
-	pcall(function() ContentProvider:PreloadAsync({ ldLogo, carImg, carLights }) end)
+	-- Thẻ Siêu Xe Chính Diện Revuelto (KHÔNG VIỀN HỘP NHỰA - TÁCH MỜ STUDIO + ĐÈN PHA BẬT TRƯỚC)
+	local fw = math.floor(math.min(V0.X * 0.84, V0.Y * 0.78 * 2.03))
+	local fh = math.floor(fw / 2.03)
+	local fx, fy = math.floor((V0.X - fw) / 2), math.floor((V0.Y - fh) / 2)
+	local frontSrc = Asset("car_front")
+	local frontLightsSrc = Asset("car_front_lights")
 
-	-- Chuẩn bị sẵn shell ở trạng thái đen tuyền (đèn tắt, xe ẩn, UI ẩn) để chuyển cảnh LIỀN MẠCH
-	shell.Size = UDim2.fromOffset(BW, BH)
-	shell.Position = UDim2.fromOffset(winX, winY)
-	uiScale.Scale = curScale * 0.92
-	bgCorner.CornerRadius = UDim.new(0, 18)
-	artCorner.CornerRadius = UDim.new(0, 18)
-	bg.BackgroundTransparency = 1
-	bgStroke.Transparency = 1
-	carImg.ImageTransparency = 1
-	carLights.ImageTransparency = 1
-	hlRight.ImageTransparency = 1
-	hlRightGlow.ImageTransparency = 1
-	hlLeft.ImageTransparency = 1
-	giantWord.TextTransparency = 1
-	bgVortex.ImageTransparency = 1
-	artMask.Visible = false
-	fxLayer.Visible = false
-	content.Parent = win
-	win.GroupTransparency = 1
-	win.Visible = true
-	shell.Visible = false
+	local carCard = new("CanvasGroup", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(fx + fw / 2, fy + fh / 2), Size = UDim2.fromOffset(fw, fh),
+		BackgroundTransparency = 1, GroupTransparency = 0, BorderSizePixel = 0, ZIndex = 5, Visible = false,
+	}, L)
+	local carPop = new("UIScale", { Scale = 0.90 }, carCard)
+	local carArt = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0 }, carCard)
+	local frontBody = new("ImageLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Image = (frontSrc ~= "" and frontSrc or Asset("car")), ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
+	}, carArt)
+	local frontLights = new("ImageLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Image = frontLightsSrc, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 4,
+	}, carCard)
+	local plasmaWeb = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.15, 1.15),
+		BackgroundTransparency = 1, Image = Asset("spark_02"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
+	}, carCard)
 
-	local T_LOAD   = 1.65 -- Pha 0: Loading nhanh gọn
-	local T_LIGHTS = 2.95 -- Pha 1: Màn đen + bật đèn pha LED chữ Y
-	local T_BODY   = 4.35 -- Pha 2: Siêu xe lộ diện + pan + chữ SENDEN khổng lồ
-	local T_END    = 5.15 -- Pha 3: Toàn bộ UI hiện mượt ngay trên xe
+	local blk = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BorderSizePixel = 0, Visible = false, ZIndex = 2, Active = false }, L)
+	local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Visible = false, ZIndex = 12, Active = false }, L)
 
-	local t0 = os.clock()
-	local swept = false
+	-- Cột Sét Đánh Xuyên Suốt Toàn Màn Hình (-40 -> V0.Y + 40) + Nhánh Vector jag()
+	local boltLayer = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10, Active = false }, L)
+	local boltCore = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -40), Size = UDim2.fromOffset(220, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = WHITE, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 11,
+	}, L)
+	local boltAura = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0, -40), Size = UDim2.fromOffset(420, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
+	}, L)
+	local boltSide1 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0 - fw * 0.28, -40), Size = UDim2.fromOffset(140, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED_HOT, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
+	}, L)
+	local boltSide2 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(X0 + fw * 0.28, -40), Size = UDim2.fromOffset(140, V0.Y + 80),
+		BackgroundTransparency = 1, Image = Asset("spark_06"), ImageColor3 = RED_HOT, ImageTransparency = 1,
+		ScaleType = Enum.ScaleType.Stretch, ZIndex = 10,
+	}, L)
+
+	-- Cụm Vụ Nổ (scorch_01 + muzzle_01 + muzzle_05 + magic_03 + star_08 + star_02)
+	local blastScorch = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.6, M * 0.6),
+		BackgroundTransparency = 1, Image = Asset("scorch_01"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
+	}, L)
+	local blastMuzzle1 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.8), Position = UDim2.fromOffset(X0, Y0 + 70), Size = UDim2.fromOffset(M * 0.62, M * 0.62),
+		BackgroundTransparency = 1, Image = Asset("muzzle_01"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 8,
+	}, L)
+	local blastMuzzle5 = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.8), Position = UDim2.fromOffset(X0, Y0 + 50), Size = UDim2.fromOffset(M * 0.54, M * 0.54),
+		BackgroundTransparency = 1, Image = Asset("muzzle_05"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 8,
+	}, L)
+	local blastRing = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.3, M * 0.3),
+		BackgroundTransparency = 1, Image = Asset("magic_03"), ImageColor3 = RED_HOT, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
+	}, L)
+	local blastStar = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.45, M * 0.45),
+		BackgroundTransparency = 1, Image = Asset("star_08"), ImageColor3 = WHITE, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9,
+	}, L)
+	local blastCore = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(X0, Y0), Size = UDim2.fromOffset(M * 0.35, M * 0.35),
+		BackgroundTransparency = 1, Image = Asset("star_02"), ImageColor3 = RED, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
+	}, L)
+
+	local tiles, pts = nil, {}
+	for i = 1, 44 do
+		pts[i] = {
+			f = new("ImageLabel", {
+				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = Asset("star_02"),
+				ImageColor3 = (i % 3 == 0) and WHITE or RED, ScaleType = Enum.ScaleType.Fit, Visible = false, ZIndex = 14,
+			}, L),
+		}
+	end
+
+	local function shatterCar(s)
+		if not tiles then
+			tiles = {}
+			carCard.Visible = false
+			local cols, rows = 8, 4
+			local P = Vector2.new(X0 - fx, Y0 - fy)
+			local D = math.sqrt(fw * fw + fh * fh)
+			for i = 0, cols - 1 do
+				for j = 0, rows - 1 do
+					local x1, y1 = math.floor(i * fw / cols), math.floor(j * fh / rows)
+					local x2, y2 = math.floor((i + 1) * fw / cols), math.floor((j + 1) * fh / rows)
+					local tw_, th_ = x2 - x1, y2 - y1
+					local cx, cy = x1 + tw_ / 2, y1 + th_ / 2
+					local dx, dy = cx - P.X, cy - P.Y
+					local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+					local sp = (460 + 1250 * (1 - math.min(1, d / D))) * rnd(0.75, 1.25)
+					local tg = new("CanvasGroup", {
+						AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(fx + cx, fy + cy),
+						Size = UDim2.fromOffset(tw_ + 1, th_ + 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 11,
+					}, L)
+					local ts = new("UIScale", { Scale = 1 }, tg)
+					local cl = carArt:Clone()
+					cl.Position = UDim2.fromOffset(-x1, -y1)
+					cl.Size = UDim2.fromOffset(fw, fh)
+					cl.Parent = tg
+					local imCl = cl:FindFirstChildOfClass("ImageLabel")
+					if imCl then imCl.ImageTransparency = 0 end
+					stroke(tg, 0.8, 0.72, WHITE)
+					tiles[#tiles + 1] = { g = tg, sc = ts, cx = cx, cy = cy, vx = dx / d * sp, vy = dy / d * sp - 110, rot = rnd(-5.5, 5.5) }
+				end
+			end
+		end
+		local al = 1 - sm((s - 0.4) / 1.15)
+		for _, o in ipairs(tiles) do
+			if al <= 0 then o.g.Visible = false
+			else
+				o.g.Position = UDim2.fromOffset(fx + o.cx + o.vx * s, fy + o.cy + o.vy * s + 440 * s * s)
+				o.g.Rotation = math.deg(o.rot * s)
+				o.sc.Scale = 1 + 0.16 * s
+				o.g.GroupTransparency = 1 - al
+			end
+		end
+	end
+
+	pcall(function() ContentProvider:PreloadAsync({ ldLogo, ldTwirl, ldMagic, frontBody, frontLights, boltCore, blastScorch, blastMuzzle1, blastMuzzle5, blastRing }) end)
+
+	local TL, LIGHT_T, BODY_T, BOLT_T = 2.5, 0.65, 1.0, 1.15
+	local T_CARD = TL + LIGHT_T + BODY_T
+	local TH = T_CARD + BOLT_T
+	local msgs = { { 0, "Khởi tạo" }, { 30, "Nạp sprite VFX" }, { 65, "Nạp Cockpit UI" }, { 92, "Sẵn sàng" } }
+	local t0, lastBolt, ptsInit, frontRefreshed = os.clock(), -1, false, false
 
 	while gui.Parent do
 		if skipped then break end
 		local t = os.clock() - t0
-		introDim = sm(t / 0.45)
 
-		-- PHA 0: LOADING
-		if t < T_LOAD then
-			local pu = math.clamp(t / (T_LOAD - 0.3), 0, 1)
-			local pg = 100 * sm(pu)
-			local al = sm(t / 0.35) * (1 - sm((t - (T_LOAD - 0.35)) / 0.35))
+		-- PHA 1: LOADING
+		if t < TL + 0.4 then
+			local pu = math.clamp((t - 0.2) / (TL - 0.2), 0, 1)
+			local pg = 100 * (0.85 * pu + 0.15 * sm(pu))
+			local al = sm(t / 0.45) * (1 - sm((t - TL) / 0.35))
 			ldLogo.ImageTransparency = 1 - al
 			ldStroke.Transparency = 1 - 0.85 * al
-			ldGlow.ImageTransparency = 1 - 0.55 * al
+			ldTwirl.ImageTransparency = 1 - 0.78 * al
+			ldTwirl.Rotation = (t * 95) % 360
+			ldMagic.ImageTransparency = 1 - 0.55 * al
+			ldMagic.Rotation = -(t * 50) % 360
 			ldTitle.TextTransparency = 1 - al
+			ldSub.TextTransparency = 1 - 0.8 * al
+			ldSub.Text = "L O A D I N G " .. string.rep(".", math.floor(t * 3) % 4)
 			ldTrack.BackgroundTransparency = 1 - 0.2 * al
 			ldFill.BackgroundTransparency = 1 - al
 			ldFill.Size = UDim2.fromScale(pg / 100, 1)
-			ldPct.TextTransparency = 1 - 0.85 * al
-			ldPct.Text = string.format("IGNITION  ·  %d%%", math.floor(pg))
+			ldMsg.TextTransparency = 1 - 0.8 * al
+			ldPct.TextTransparency = 1 - al
+			ldPct.Text = math.floor(pg) .. "%"
+			for _, m in ipairs(msgs) do if pg >= m[1] then ldMsg.Text = m[2] end end
 		else
 			stage.Visible = false
 		end
 
-		-- PHA 1 -> 3: KHUNG ĐEN TUYỀN -> BẬT ĐÈN LED -> LỘ THÂN XE -> HIỆN UI
-		if t >= T_LOAD - 0.15 then
-			shell.Visible = true
-			local kShell = sm((t - (T_LOAD - 0.15)) / 0.4)
-			bg.BackgroundTransparency = 1 - kShell
-			uiScale.Scale = curScale * (0.94 + 0.06 * eo(math.clamp((t - (T_LOAD - 0.15)) / 1.4, 0, 1)))
+		local ct = t - TL
+		local bt = t - T_CARD
+		local s  = t - TH
+		introDim = (s < 0) and sm(t / 0.5) or 1
 
-			-- PHA 1: Bật Đèn Pha LED chữ Y trắng trong bóng đêm (hệt Ảnh 2)
-			local lt = t - T_LOAD
-			local lAlpha = 0
-			if lt > 0 then
-				if lt < 0.25 then
-					lAlpha = sm(lt / 0.25)
-				elseif lt < 0.42 then
-					lAlpha = 1 - 0.55 * math.sin(((lt - 0.25) / 0.17) * math.pi)
-				else
-					lAlpha = 1
+		-- PHA 2: BẬT ĐÈN PHA CHỮ Y TRONG BÓNG TỐI -> LỘ XE CHÍNH DIỆN REVUELTO (MƯỢT, KHÔNG VIỀN NHỰA)
+		if ct >= 0 and s < 0 then
+			if not frontRefreshed then
+				frontRefreshed = true
+				local cf = Asset("car_front")
+				local cl = Asset("car_front_lights")
+				if cf ~= "" then frontBody.Image = cf end
+				if cl ~= "" then frontLightsSrc = cl; frontLights.Image = cl end
+			end
+			carCard.Visible = true
+			-- Đèn LED bật nháy 2 nhịp trước khi thân xe lộ ra
+			local lA = sm(ct / 0.22)
+			if ct > 0.22 and ct < 0.42 then
+				lA = 1 - 0.5 * math.sin(((ct - 0.22) / 0.2) * math.pi)
+			end
+			local bA = sm((ct - LIGHT_T * 0.6) / BODY_T)
+			frontLights.ImageTransparency = (frontLightsSrc ~= "") and (1 - lA * (1 - 0.5 * bA)) or 1
+			frontBody.ImageTransparency = 1 - bA
+			carPop.Scale = 0.90 + 0.12 * eo(math.clamp(ct / (LIGHT_T + BODY_T), 0, 1))
+
+			local intens = (bt > 0) and math.clamp(bt / BOLT_T, 0, 1) or 0
+			plasmaWeb.ImageTransparency = 1 - 0.55 * intens * (0.5 + 0.5 * math.sin(t * 28))
+			plasmaWeb.Rotation = (t * 75) % 360
+		end
+
+		-- PHA 3: SÉT DỌC FULL MÀN HÌNH ĐÁNH XUỐNG
+		if bt >= 0 and s < 0.14 then
+			local reach = eo(math.min(1, bt / 0.12))
+			local fullH = (V0.Y + 80) * reach
+			local jitX = rnd(-10, 10)
+			boltCore.Position = UDim2.fromOffset(X0 + jitX, -40)
+			boltAura.Position = boltCore.Position
+			boltCore.Size = UDim2.fromOffset(220 + 60 * math.sin(bt * 38), fullH)
+			boltAura.Size = UDim2.fromOffset(440 + 90 * math.cos(bt * 30), fullH)
+			boltCore.ImageTransparency = (math.random() < 0.15) and 0.25 or 0
+			boltAura.ImageTransparency = 0.15 + 0.2 * math.sin(bt * 26)
+
+			boltSide1.Size = UDim2.fromOffset(150, fullH)
+			boltSide2.Size = UDim2.fromOffset(150, fullH)
+			if bt - lastBolt > 0.055 then
+				lastBolt = bt
+				boltSide1.Position = UDim2.fromOffset(X0 - fw * rnd(0.2, 0.42), -40)
+				boltSide2.Position = UDim2.fromOffset(X0 + fw * rnd(0.2, 0.42), -40)
+				boltSide1.ImageTransparency = (bt > 0.22 and math.random() < 0.7) and rnd(0.1, 0.45) or 1
+				boltSide2.ImageTransparency = (bt > 0.35 and math.random() < 0.7) and rnd(0.1, 0.45) or 1
+				boltLayer:ClearAllChildren()
+				local endY = -40 + fullH
+				local mainPts = jag(Vector2.new(X0 + rnd(-30, 30), -40), Vector2.new(X0 + rnd(-25, 25), endY), 0.18, 4)
+				drawBolt(boltLayer, mainPts, 4.5, 2, Vector2.new(X0, V0.Y))
+				if reach > 0.65 then
+					local sideEdge = (math.random() < 0.5) and 0 or V0.X
+					local branch = jag(Vector2.new(X0, rnd(Y0 * 0.4, Y0 * 1.2)), Vector2.new(sideEdge, rnd(0, V0.Y)), 0.25, 3)
+					drawBolt(boltLayer, branch, 2.5, 1, Vector2.new(sideEdge, Y0))
 				end
 			end
-			carLights.ImageTransparency = 1 - lAlpha
-			hlRight.ImageTransparency = 1 - 0.72 * lAlpha
-			hlRightGlow.ImageTransparency = 1 - 0.52 * lAlpha
-			hlLeft.ImageTransparency = 1 - 0.65 * lAlpha
+			local amp = 8 + 16 * math.clamp(bt / BOLT_T, 0, 1)
+			L.Position = UDim2.fromOffset(rnd(-amp, amp), rnd(-amp, amp))
+		else
+			boltCore.ImageTransparency = 1
+			boltAura.ImageTransparency = 1
+			boltSide1.ImageTransparency = 1
+			boltSide2.ImageTransparency = 1
+			if #boltLayer:GetChildren() > 0 then boltLayer:ClearAllChildren() end
+		end
 
-			-- PHA 2: Thân xe đỏ-đen lộ dần + lia nhẹ camera + chữ khổng lồ SENDEN (hệt Ảnh 3 & 4)
-			local bt = t - T_LIGHTS
-			local bProg = sm(bt / (T_BODY - T_LIGHTS))
-			local zNow = 1.20 - 0.08 * bProg
-			local xNow = 0.48 + 0.06 * bProg
-			carImg.Size = UDim2.fromScale(zNow, zNow)
-			carImg.Position = UDim2.fromScale(xNow, 0.5)
-			carImg.ImageTransparency = 1 - bProg
-
-			giantWord.TextTransparency = 1 - 0.28 * sm((bt - 0.2) / 0.9)
-			giantWord.Position = UDim2.fromScale(0.55, 0.27 - 0.03 * bProg)
-			bgVortex.ImageTransparency = 1 - 0.18 * bProg
-			bgStroke.Transparency = 1 - 0.75 * bProg
-
-			if bt > 0.25 and not swept then
-				swept = true
-				triggerSweep()
+		-- PHA 4: VỤ NỔ + VỠ 32 MẢNH KÍNH XE REVUELTO -> TỤ VỀ MENU CŨ
+		if s >= 0 then
+			if s < 1.9 then
+				blk.Visible = true
+				blk.BackgroundTransparency = s > 1.35 and sm((s - 1.35) / 0.55) or 0.18
+			else
+				blk.Visible = false
+			end
+			if s < 0.24 then
+				local fk = s / 0.24
+				flash.Visible = true
+				flash.BackgroundColor3 = WHITE:Lerp(RED, fk * 0.4)
+				flash.BackgroundTransparency = 0.25 + 0.75 * fk
+			else
+				flash.Visible = false
 			end
 
-			-- PHA 3: UI Cockpit hiện mượt ngay lên trên chiếc xe đang đứng đó (hệt Ảnh 5)
-			local ut = t - T_BODY
-			if ut >= 0 then
-				artMask.Visible = true
-				fxLayer.Visible = true
-				local uProg = eo(ut / (T_END - T_BODY))
-				win.GroupTransparency = 1 - uProg
-				content.Position = UDim2.fromOffset(0, math.floor(14 * (1 - uProg)))
+			if s < 1.55 then
+				shatterCar(s)
+			elseif tiles then
+				for _, o in ipairs(tiles) do o.g:Destroy() end
+				tiles = nil
+			end
+
+			if s < 1.65 then
+				local kIn = eo(math.min(1, s / 0.25))
+				local kOut = sm((s - 0.35) / 1.1)
+
+				blastScorch.Size = UDim2.fromOffset(M * (0.28 + 0.85 * kIn), M * (0.28 + 0.85 * kIn))
+				blastScorch.Rotation = s * 45
+				blastScorch.ImageTransparency = 0.15 + 0.85 * kOut
+
+				blastMuzzle1.Size = UDim2.fromOffset(M * (0.28 + 0.62 * kIn), M * (0.28 + 0.62 * kIn))
+				blastMuzzle1.ImageTransparency = 0.22 + 0.78 * sm((s - 0.25) / 0.9)
+
+				blastMuzzle5.Size = UDim2.fromOffset(M * (0.22 + 0.52 * kIn), M * (0.22 + 0.52 * kIn))
+				blastMuzzle5.ImageTransparency = 0.2 + 0.8 * sm((s - 0.2) / 0.85)
+
+				local rSize = M * (0.18 + 1.25 * eo(math.min(1, s / 0.9)))
+				blastRing.Size = UDim2.fromOffset(rSize, rSize)
+				blastRing.Rotation = -s * 80
+				blastRing.ImageTransparency = 0.15 + 0.85 * sm(s / 0.95)
+
+				blastStar.Size = UDim2.fromOffset(M * (0.25 + 0.55 * kIn), M * (0.25 + 0.55 * kIn))
+				blastStar.Rotation = s * 32
+				blastStar.ImageTransparency = 0.15 + 0.85 * sm((s - 0.15) / 0.75)
+
+				blastCore.Size = UDim2.fromOffset(M * (0.22 + 0.55 * kIn), M * (0.22 + 0.55 * kIn))
+				blastCore.ImageTransparency = 0.18 + 0.82 * kOut
+
+				local amp = 24 * (1 - kOut) * (1 - kOut)
+				L.Position = UDim2.fromOffset(rnd(-amp, amp), rnd(-amp, amp))
+			else
+				blastScorch.ImageTransparency = 1
+				blastMuzzle1.ImageTransparency = 1
+				blastMuzzle5.ImageTransparency = 1
+				blastRing.ImageTransparency = 1
+				blastStar.ImageTransparency = 1
+				blastCore.ImageTransparency = 1
+				L.Position = UDim2.new()
+			end
+
+			if s >= 0.95 then
+				if not ptsInit then
+					ptsInit = true
+					shell.Size = UDim2.fromOffset(BW, BH)
+					uiScale.Scale = curScale
+					shell.Position = UDim2.fromOffset(winX, winY)
+					bgCorner.CornerRadius = UDim.new(0, 18)
+					artCorner.CornerRadius = UDim.new(0, 18)
+					content.Parent = win
+					win.GroupTransparency = 1
+					win.Visible = true
+					shell.Visible = true
+					tw(win, 0.85, { GroupTransparency = 0 })
+
+					local sx, sy, sw, sh = winX, winY, BW * curScale, BH * curScale
+					for _, p in ipairs(pts) do
+						p.sx, p.sy = X0 + rnd(-50, 50), Y0 + rnd(-50, 50)
+						p.tx, p.ty = sx + rnd(0, sw), sy + rnd(0, sh)
+						p.cx, p.cy = rnd(0, V0.X), rnd(0, V0.Y)
+						p.sz = rnd(16, 34)
+						p.dur = rnd(0.55, 0.88)
+					end
+				end
+				local a = s - 0.95
+				for _, p in ipairs(pts) do
+					local kq = math.clamp(a / p.dur, 0, 1)
+					local e = sm(kq)
+					local uu = 1 - e
+					p.f.Visible = kq < 1
+					p.f.Position = UDim2.fromOffset(
+						uu * uu * p.sx + 2 * uu * e * p.cx + e * e * p.tx,
+						uu * uu * p.sy + 2 * uu * e * p.cy + e * e * p.ty
+					)
+					local z = p.sz * (1.2 - 0.6 * e)
+					p.f.Size = UDim2.fromOffset(z, z)
+					p.f.ImageTransparency = 0.15 + 0.85 * e
+				end
+				if a >= 0.98 then break end
 			end
 		end
 
-		if t >= T_END then break end
 		RunService.RenderStepped:Wait()
 	end
 
@@ -915,18 +1156,6 @@ local function runIntro()
 	pcall(function() L:Destroy() end)
 	introDim = nil
 	introActive = false
-	artMask.Visible = true
-	fxLayer.Visible = true
-	bg.BackgroundTransparency = 0
-	bgStroke.Transparency = 0.25
-	carImg.ImageTransparency = 0
-	carImg.Size = UDim2.fromScale(ZOOM, ZOOM)
-	carImg.Position = UDim2.fromScale(0.54, 0.5)
-	carLights.ImageTransparency = 0.15
-	giantWord.TextTransparency = 0.72
-	bgVortex.ImageTransparency = 0.82
-	uiScale.Scale = curScale
-	content.Position = UDim2.new()
 
 	if skipped then
 		content.Parent = flat
@@ -936,7 +1165,8 @@ local function runIntro()
 		logo.Position = UDim2.fromOffset(lcx, lcy)
 		logoScale.Scale = 1
 		logoImg.ImageTransparency = 0
-		logoGlow.ImageTransparency = 0.45
+		logoTwirl.ImageTransparency = 0.22
+		logoMagic.ImageTransparency = 0.45
 		logo.Visible = true
 		expand()
 	else
@@ -946,11 +1176,13 @@ local function runIntro()
 		shell.Visible = true
 		minimized, busy, expanding = false, false, false
 		dimK = 1
+		triggerSweep()
+		spawnRimSparks()
 	end
 end
 
 -- =========================================================
--- 7. VÒNG LẶP RENDERSTEPPED: BLUR, SPRING, PARALLAX & VORTEX
+-- 7. VÒNG LẶP RENDERSTEPPED: BLUR, SPRING, PARALLAX & VIỀN LOGO XOAY
 -- =========================================================
 local t, fpsAcc, fpsCnt, nextSweep = 0, 0, 0, 5
 conns[#conns + 1] = RunService.RenderStepped:Connect(function(dt)
@@ -1018,8 +1250,10 @@ conns[#conns + 1] = RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
+	-- Chỉ xoay viền ngoài (twirl_03 & magic_03), logo SENDEN HUB bên trong đứng yên!
 	if logo.Visible then
-		logoGlow.ImageTransparency = 0.45 + 0.12 * math.sin(t * 2.6)
+		logoTwirl.Rotation = (t * 90) % 360
+		logoMagic.Rotation = -(t * 42) % 360
 	end
 end)
 
