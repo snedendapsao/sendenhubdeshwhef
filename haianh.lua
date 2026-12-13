@@ -1,155 +1,156 @@
--- language: Lua, target: Roblox executor, file: luarmor_dump_v2.lua
--- chay 1 lan. capture MOI loadstring chunk + HttpGet/HttpPost/request.
+-- language: Lua, target: Roblox executor, file: map.lua
+-- chay 1 lan trong game. hook string/buffer + HttpGet/Post + remote, roi chay loader.
+-- bat feature 1-2 phut -> zip workspace.
 
-local KEY     = "STngDOGBQQnkPlyqkxgCaOrrBnVlZAma"
-local LOADER  = "https://api.luarmor.net/files/v4/loaders/3685988913bee0229d9527aca2137136.lua"
-local NO_EXEC = false   -- true = chan payload khong cho chay (van luu file)
+local KEY    = "STngDOGBQQnkPlyqkxgCaOrrBnVlZAma"
+local LOADER = "https://api.luarmor.net/files/v4/loaders/3685988913bee0229d9527aca2137136.lua"
 
-local getgenv      = getgenv or function() return _G end
-local hookfunction = hookfunction or (syn and syn.hookfunction) or getgenv().hookfunction
-local writefile    = writefile or function(n, d) print("["..n.."]\n"..d) end
-local readfile     = readfile
-local isfile       = isfile or function() return false end
-local isfolder     = isfolder
-local listfiles    = listfiles
+local TRACE_STRINGS = true
+local TRACE_HTTP    = true
+local TRACE_REMOTES = true   -- hook __namecall; neu anti-tamper soi, dat false
 
-script_key = KEY
-getgenv().script_key = KEY
-_G.script_key = KEY
+local getgenv         = getgenv or function() return _G end
+local hookfunction    = hookfunction or (syn and syn.hookfunction) or getgenv().hookfunction
+local hookmetamethod  = hookmetamethod or (syn and syn.hookmetamethod)
+local getnamecallmethod = getnamecallmethod or (syn and syn.getnamecallmethod)
+local writefile       = writefile or function() end
 
-local function save(name, data)
-    local ok = pcall(writefile, name, data)
-    print(string.format("[save] %-30s %8d %s", name, #data, ok and "ok" or "FAIL"))
+assert(hookfunction, "executor khong co hookfunction")
+
+-- ---------- strings ----------
+local s_seen, s_out, s_n = {}, {}, 0
+local function add_str(s)
+    if type(s) ~= "string" or #s < 2 or #s > 2000 then return end
+    if s:find("^[%z\1-\8\11\12\14-\31\127]+$") then return end
+    if s_seen[s] then return end
+    s_seen[s] = true
+    s_n = s_n + 1
+    if s_n <= 30000 then s_out[s_n] = s end
 end
 
--- 0) dump cache truoc (khong chay gi)
-do
-    local skip = { "^http_", "^chunk_", "^cache_", "^payload_", "^loader_stub", "^ws_" }
-    local function skipped(n)
-        for _, p in ipairs(skip) do if n:find(p) then return true end end
-        return false
+-- ---------- http ----------
+local h_seen, h_out, h_n, h_body = {}, {}, 0, 0
+local function add_http(url, body)
+    url = tostring(url)
+    if #url > 500 then url = url:sub(1, 500) .. "..." end
+    if h_seen[url] then return end
+    h_seen[url] = true
+    h_n = h_n + 1
+    local blen = (type(body) == "string") and #body or 0
+    h_out[h_n] = string.format("%6d  %s", blen, url)
+    if type(body) == "string" and blen > 200 and blen < 300000 then
+        h_body = h_body + 1
+        pcall(writefile, string.format("body_%02d.lua", h_body), "-- " .. url .. "\n" .. body)
     end
-    local function tree(dir, depth)
-        if depth > 2 then return end
-        local ok, items = pcall(listfiles, dir)
-        if not ok then return end
-        for _, path in ipairs(items) do
-            local base = path:match("([^/\\]+)$") or path
-            if isfolder and isfolder(path) then
-                tree(path, depth + 1)
-            elseif isfile(path) and not skipped(base) then
-                local ok2, data = pcall(readfile, path)
-                if ok2 and data and #data > 0 and #data < 400000 then
-                    save("cache_" .. base, data)
-                end
+end
+
+-- ---------- remotes ----------
+local r_seen, r_out, r_n = {}, {}, 0
+local REMOTE_METHODS = { FireServer = true, InvokeServer = true, Fire = true, Invoke = true }
+local function add_remote(self, method, ...)
+    local name = "?"
+    pcall(function() name = tostring(self) end)
+    local args = select("#", ...)
+    local parts = {}
+    for i = 1, math.min(args, 4) do
+        local v = select(i, ...)
+        local t = type(v)
+        local sv = tostring(v)
+        if #sv > 60 then sv = sv:sub(1, 60) .. "~" end
+        parts[i] = t .. ":" .. sv
+    end
+    local sig = name .. "|" .. method .. "|" .. table.concat(parts, ",")
+    if r_seen[sig] then
+        r_seen[sig] = r_seen[sig] + 1
+        return
+    end
+    r_seen[sig] = 1
+    r_n = r_n + 1
+    r_out[r_n] = string.format("%s  %-13s %s", name, method, table.concat(parts, " ; "))
+end
+
+-- ---------- hooks ----------
+local function flush()
+    pcall(writefile, "map_strings.txt", table.concat(s_out, "\n"))
+    pcall(writefile, "map_http.txt", table.concat(h_out, "\n"))
+    pcall(writefile, "map_remotes.txt", table.concat(r_out, "\n"))
+    print(string.format("[map] strings=%d http=%d remotes=%d", s_n, h_n, r_n))
+end
+
+task.spawn(function()
+    while true do
+        task.wait(5)
+        flush()
+    end
+end)
+
+if TRACE_STRINGS then
+    local SH = {
+        { string, "char" }, { utf8, "char" },
+        { buffer, "writestring" }, { buffer, "readstring" }, { buffer, "tostring" },
+    }
+    for _, pair in ipairs(SH) do
+        local tbl, k = pair[1], pair[2]
+        if type(tbl) == "table" or type(tbl) == "userdata" then
+            local fn = tbl[k]
+            if type(fn) == "function" then
+                pcall(function()
+                    local orig
+                    orig = hookfunction(fn, function(...)
+                        local r = orig(...)
+                        add_str(r)
+                        return r
+                    end)
+                end)
             end
         end
     end
-    tree("static_content_170926", 0)
-    tree("", 0)
 end
 
--- 1) log moi transport
-local n_http = 0
-local pending = false
-local function watch(url, body, req)
-    if body ~= nil and type(body) ~= "string" then return end
-    n_http = n_http + 1
-    local meta = "-- url: " .. tostring(url) .. "\n"
-    if req ~= nil then meta = meta .. "-- req: " .. tostring(req) .. "\n" end
-    save(string.format("http_%02d.txt", n_http), meta .. (body or ""))
-    if tostring(url):find("luarmor.net", 1, true) and #(body or "") > 5000 then
-        pending = true
-        print("[watch] payload candidate " .. tostring(url) .. " " .. #body .. "b")
-    end
-end
-
-local seen = {}
-if hookfunction then
+if TRACE_HTTP and hookfunction then
     for _, name in ipairs({ "HttpGet", "HttpGetAsync", "HttpPost" }) do
         local fn = game[name]
-        if type(fn) == "function" and not seen[fn] then
-            seen[fn] = true
+        if type(fn) == "function" then
             pcall(function()
                 local orig
                 orig = hookfunction(fn, function(a, b, c, ...)
                     local self, url, body
-                    if type(a) == "string" then
-                        self, url, body = game, a, b
-                    else
-                        self, url, body = a, b, c
-                    end
-                    local res = orig(self, url, body, ...)
-                    watch(url, res, body)
-                    return res
+                    if type(a) == "string" then self, url, body = game, a, b
+                    else self, url, body = a, b, c end
+                    local r = orig(self, url, body, ...)
+                    add_http(url, r)
+                    return r
                 end)
             end)
         end
     end
-
-    for _, holder in ipairs({ getgenv(), _G }) do
-        for _, k in ipairs({ "request", "http_request", "httpRequest" }) do
-            local fn = holder[k]
-            if type(fn) == "function" and not seen[fn] then
-                seen[fn] = true
-                pcall(function()
-                    local orig
-                    orig = hookfunction(fn, function(opts, ...)
-                        local ok, res = pcall(orig, opts, ...)
-                        if ok then
-                            watch(opts and (opts.Url or opts.url), res, opts and (opts.Body or opts.body))
-                        end
-                        return res
-                    end)
-                end)
-            end
-        end
-        if type(holder.syn) == "table" and type(holder.syn.request) == "function" then
-            local fn = holder.syn.request
-            if not seen[fn] then
-                seen[fn] = true
-                pcall(function()
-                    local orig
-                    orig = hookfunction(fn, function(opts, ...)
-                        local ok, res = pcall(orig, opts, ...)
-                        if ok then
-                            watch(opts and (opts.Url or opts.url), res, opts and (opts.Body or opts.body))
-                        end
-                        return res
-                    end)
-                end)
-            end
-        end
-    end
 end
 
--- 2) capture moi chunk >= 1KB
-local n_chunk = 0
-pcall(function()
-    local orig
-    orig = hookfunction(loadstring, function(src, name, ...)
-        if type(src) == "string" and #src >= 1000 then
-            n_chunk = n_chunk + 1
-            local out = string.format("chunk_%02d.lua", n_chunk)
-            save(out, src)
-            print("[chunk] " .. out .. "  (" .. #src .. " bytes)  name=" .. tostring(name))
-            if NO_EXEC and pending then
-                pending = false
-                print("[stop] payload khong chay")
-                return function() end
+if TRACE_REMOTES and hookmetamethod and getnamecallmethod then
+    pcall(function()
+        local old
+        old = hookmetamethod(game, "__namecall", function(self, ...)
+            local m = getnamecallmethod()
+            if REMOTE_METHODS[m] then
+                pcall(add_remote, self, m, ...)
             end
-        end
-        return orig(src, name, ...)
+            return old(self, ...)
+        end)
     end)
-end)
+end
 
--- 3) chay
-print("[run] fetching loader ...")
+-- ---------- run ----------
+script_key = KEY
+getgenv().script_key = KEY
+_G.script_key = KEY
+
+print("[map] fetching loader ...")
 local ok, src = pcall(function() return game:HttpGet(LOADER) end)
-if not ok then warn("[run] fetch fail: " .. tostring(src)); return end
-save("loader_stub.lua", src)
+if not ok then warn("[map] loader fetch fail: " .. tostring(src)); return end
 local fn = loadstring(src)
-if not fn then warn("[run] compile fail"); return end
+if not fn then warn("[map] compile fail"); return end
+print("[map] running loader ...")
 local ok2, err = pcall(fn)
-if not ok2 then warn("[run] loader error: " .. tostring(err)) end
-print("[done] chunk_*.lua la script; zip lai workspace gui tao.")
+if not ok2 then warn("[map] loader error: " .. tostring(err)) end
+flush()
+print("[map] done. mo UI, bat tung feature, roi zip workspace.")
